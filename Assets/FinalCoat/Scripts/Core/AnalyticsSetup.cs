@@ -1,27 +1,51 @@
+
 using System;
+using System.Threading.Tasks;
 using Unity.Services.Core;
 using UnityEngine;
-#if ENABLE_UNITY_CONSENT
 using UnityEngine.UnityConsent;
-#else
-using Unity.Services.Analytics;
-#endif
 
-namespace FinalCoat{
-    public static class AnalyticsSetup{
+namespace FinalCoat
+{
+    public static class AnalyticsSetup
+    {
+        public static Task InitializationTask { get; private set; }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        static async void Init(){
-            try{
-#if ENABLE_UNITY_CONSENT
-                EndUserConsent.SetConsentState(new ConsentState{AnalyticsIntent = ConsentStatus.Granted});
-#endif
+        static void Init()
+        {
+            InitializationTask = InitializeServices();
+        }
+
+        static async Task InitializeServices()
+        {
+            try
+            {
+                ConsentState consentState = EndUserConsent.GetConsentState();
+                consentState.AnalyticsIntent = ConsentStatus.Granted;
+
+                EndUserConsent.SetConsentState(consentState);
+
                 await UnityServices.InitializeAsync();
-#if !ENABLE_UNITY_CONSENT
-                AnalyticsService.Instance.StartDataCollection();
-#endif
+
+                Debug.Log("Analytics initialized successfully");
+                Debug.Log("Core state: " + UnityServices.State);
+
+                try
+                {
+                    var analytics = Unity.Services.Analytics.AnalyticsService.Instance;
+                    Debug.Log("Analytics instance is available!");
+                }
+                catch (Exception e)
+                {
+                    Debug.LogError("Analytics instance check failed: " + e);
+                    throw;
+                }
             }
-            catch(Exception e){
-                Debug.LogWarning("analytics not started: " + e.Message);
+            catch (Exception e)
+            {
+                Debug.LogError("Analytics initialization failed: " + e);
+                throw;
             }
         }
     }
